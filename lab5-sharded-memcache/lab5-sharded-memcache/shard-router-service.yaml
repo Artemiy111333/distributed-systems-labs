@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: shard-router-service
+spec:
+  selector:
+    app: shared-twemproxy
+  ports:
+    - name: memcache
+      protocol: TCP
+      port: 11211
+      targetPort: 11211

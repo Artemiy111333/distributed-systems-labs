@@ -1,13 +1,13 @@
 # Лабораторные работы по распределённым системам
 
-Репозиторий содержит конфигурации и команды для исследования контейнерных паттернов Sidecar, Ambassador, Adapter и Replicated Service.
+В репозитории представлены контейнерные паттерны Sidecar, Ambassador, Adapter, Replicated Service и организация шардированного кэша Memcached.
 
 ## Программное окружение
 
 - Ubuntu 24.04 LTS (VMware Workstation)
 - Docker Engine и Go
 - Kubernetes, kubectl, KIND
-- Nginx, Redis, Twemproxy, Prometheus, Redis Exporter, Varnish
+- Nginx, Redis, Memcached, Twemproxy, Prometheus, Redis Exporter, Varnish
 
 ## Содержание
 
@@ -17,6 +17,7 @@
 | [2](lab2-ambassador/) | Ambassador | Redis StatefulSet, Twemproxy, Nginx |
 | [3](lab3-adapter/) | Adapter | Redis, Redis Exporter, Prometheus |
 | [4](lab4-replicated-service/) | Replicated Service | Nginx, Kubernetes Service, Varnish, TLS |
+| [5](lab5-sharded-memcache/) | Шардированный кэш Memcached | StatefulSet, Headless Service, Twemproxy |
 
 Каждый каталог содержит исходные конфигурационные файлы, описание архитектуры и команды запуска и проверки. Материалы выполнения размещаются в каталогах `screenshots/`.
 
