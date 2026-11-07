@@ -61,12 +61,12 @@ kubectl exec sharded-memcache-ambassador -c twemproxy -- \
 Проверка записи и чтения через Twemproxy (два терминала):
 
 ```bash
-kubectl port-forward pod/sharded-memcache-ambassador 11211:11211
+kubectl port-forward pod/sharded-memcache-ambassador 11212:11211
 ```
 
 ```bash
-printf 'set lab5:check 0 300 7\r\nsuccess\r\nget lab5:check\r\nquit\r\n' \
-  | nc -w 3 127.0.0.1 11211
+printf 'set lab5:check 0 300 7\r\nsuccess\r\n' | nc -w 3 127.0.0.1 11212
+printf 'get lab5:check\r\n' | nc -w 3 127.0.0.1 11212
 ```
 
 Успешный ответ протокола Memcached содержит строки `STORED`, `VALUE lab5:check 0 7`, `success`, `END`. Для проверки используется `netcat-openbsd` (`sudo apt install -y netcat-openbsd`). После проверки проброс порта завершается сочетанием `Ctrl+C`.
@@ -85,17 +85,18 @@ kubectl exec deployment/shared-twemproxy -c twemproxy -- \
   nutcracker -t -c /etc/config/shared-nutcracker.yaml
 ```
 
-Проверка чтения того же ключа через общий маршрутизатор:
+Проверка записи и чтения через общий маршрутизатор:
 
 ```bash
-kubectl port-forward svc/shard-router-service 11212:11211
+kubectl port-forward svc/shard-router-service 11213:11211
 ```
 
 ```bash
-printf 'get lab5:check\r\nquit\r\n' | nc -w 3 127.0.0.1 11212
+printf 'set lab5:shared 0 300 6\r\nrouter\r\n' | nc -w 3 127.0.0.1 11213
+printf 'get lab5:shared\r\n' | nc -w 3 127.0.0.1 11213
 ```
 
-В обоих конфигурационных файлах используется один и тот же список серверов и алгоритм хеширования. Это позволяет обращаться к сохранённому ключу через оба маршрутизатора при условии, что он не был удалён из Memcached.
+Оба маршрутизатора используют один и тот же список шардов и алгоритм хеширования. При одинаковом состоянии маршрутизации данные одного ключа доступны через любой вариант подключения.
 
 ## Сравнение подходов
 
@@ -108,9 +109,17 @@ printf 'get lab5:check\r\nquit\r\n' | nc -w 3 127.0.0.1 11212
 
 Оба варианта используют одинаковые шарды Memcached. Отличается размещение компонента маршрутизации и способ подключения клиентского приложения.
 
-## Материалы
+## Результаты
 
-Файлы в каталоге `screenshots/` содержат результаты развёртывания и проверки сервисов.
+Три Pod Memcached, Pod с Ambassador и три реплики общего маршрутизатора запущены в Kubernetes. Обе конфигурации Twemproxy прошли проверку синтаксиса. Через оба варианта подключения выполнены запись и чтение данных.
+
+## Скриншоты
+
+- [1.png](screenshots/1.png) — Memcached.
+- [2.png](screenshots/2.png) — Ambassador.
+- [3.png](screenshots/3.png) — Запись и чтение через Ambassador.
+- [4.png](screenshots/4.png) — Общий маршрутизатор.
+- [5.png](screenshots/5.png) — Запись и чтение через общий маршрутизатор.
 
 ## Источники
 
