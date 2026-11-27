@@ -18,7 +18,7 @@
 | [3](lab3-adapter/) | Adapter | Redis, Redis Exporter, Prometheus |
 | [4](lab4-replicated-service/) | Replicated Service | Nginx, Kubernetes Service, Varnish, TLS |
 | [5](lab5-sharded-memcache/) | Шардированный кэш Memcached | StatefulSet, Headless Service, Twemproxy |
-
+| [6](lab6-scatter-gather-faas/) | Scatter/Gather и OpenFaaS | Python, KIND, Docker Hub, OpenFaaS |
 Каждый каталог содержит исходные конфигурационные файлы, описание архитектуры и команды запуска и проверки. Материалы выполнения размещаются в каталогах `screenshots/`.
 
 ## Источники
@@ -36,3 +36,5 @@
 | №2 Ambassador | Три Redis, Twemproxy (`SET`/`GET`), HTTP-маршрутизация через Nginx | [Скриншоты](lab2-ambassador/screenshots/) |
 | №3 Adapter | Метрика `redis_up 1`; оба Target Prometheus в состоянии `UP` | [Скриншоты](lab3-adapter/screenshots/) |
 | №4 Replicated Service | Девять работающих Pod; Varnish и HTTPS возвращают `200 OK` | [Скриншоты](lab4-replicated-service/screenshots/) |
+| №5 Memcached | Три шарда Memcached, Ambassador и три реплики Twemproxy; проверены запись и чтение | [Скриншоты](lab5-sharded-memcache/screenshots/) |
+| №6 Scatter/Gather и OpenFaaS | Результат 100; 7 тестов OK; функция myfunc отвечает HTTP 200 и 400 | [Скриншоты](lab6-scatter-gather-faas/screenshots/) |
