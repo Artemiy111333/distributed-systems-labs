@@ -1,0 +1,103 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: work-queue-controller
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: work-queue-controller
+  namespace: default
+rules:
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "list", "watch", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: work-queue-controller
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: work-queue-controller
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-controller
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: producer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: producer
+  template:
+    metadata:
+      labels:
+        app: producer
+    spec:
+      containers:
+      - name: producer
+        image: lab7-producer:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        env:
+        - name: MEDIA_PATH
+          value: /media
+        volumeMounts:
+        - name: media
+          mountPath: /media
+      volumes:
+      - name: media
+        persistentVolumeClaim:
+          claimName: media-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: producer
+spec:
+  selector:
+    app: producer
+  ports:
+  - port: 8080
+    targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: work-queue-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: work-queue-controller
+  template:
+    metadata:
+      labels:
+        app: work-queue-controller
+    spec:
+      serviceAccountName: work-queue-controller
+      containers:
+      - name: controller
+        image: lab7-worker:1.0
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - /app/controller.py
+        env:
+        - name: PRODUCER_URL
+          value: http://producer:8080/items
+        - name: WORKER_IMAGE
+          value: lab7-worker:1.0
+        - name: POLL_SECONDS
+          value: "10"
+        - name: NAMESPACE
+          value: default

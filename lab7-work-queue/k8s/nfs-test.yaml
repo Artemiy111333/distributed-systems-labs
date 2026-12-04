@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nfs-check
+spec:
+  restartPolicy: Never
+  containers:
+    - name: check
+      image: busybox:1.36
+      command:
+        - /bin/sh
+        - -c
+        - |
+          echo "media-nfs-ok" > /media/nfs-check.txt
+          echo "output-nfs-ok" > /output/nfs-check.txt
+          echo "MEDIA:"
+          cat /media/nfs-check.txt
+          echo "OUTPUT:"
+          cat /output/nfs-check.txt
+          sleep 3600
+      volumeMounts:
+        - name: media
+          mountPath: /media
+        - name: output
+          mountPath: /output
+  volumes:
+    - name: media
+      persistentVolumeClaim:
+        claimName: media-pvc
+    - name: output
+      persistentVolumeClaim:
+        claimName: output-pvc
