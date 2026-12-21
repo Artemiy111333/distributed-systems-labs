@@ -1,0 +1,8 @@
+node_modules
+.git
+samples
+screenshots
+k8s
+scripts
+tests
+*.zip

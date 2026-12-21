@@ -1,0 +1,431 @@
+# Laboratory-only credentials and ephemeral storage; do not use in production.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab8
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pipeline-credentials
+  namespace: lab8
+type: Opaque
+stringData:
+  S3_ACCESS_KEY: CHANGE_ME
+  S3_SECRET_KEY: CHANGE_ME
+  AMQP_URL: CHANGE_ME
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pipeline-config
+  namespace: lab8
+data:
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: pipeline-media
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+        - name: minio
+          image: docker.io/chainguard/minio:latest
+          imagePullPolicy: IfNotPresent
+          args: ["server", "/data", "--console-address", ":9090"]
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pipeline-credentials
+                  key: S3_ACCESS_KEY
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pipeline-credentials
+                  key: S3_SECRET_KEY
+          ports:
+            - name: s3
+              containerPort: 9000
+            - name: console
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: s3
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: lab8
+spec:
+  selector:
+    app: minio
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+    - name: console
+      port: 9090
+      targetPort: console
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              value: lab8
+            - name: RABBITMQ_DEFAULT_PASS
+              value: lab8demo
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          readinessProbe:
+            tcpSocket:
+              port: amqp
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: lab8
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+    - name: management
+      port: 15672
+      targetPort: management
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mailpit
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:latest
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: web
+              containerPort: 8025
+          readinessProbe:
+            tcpSocket:
+              port: smtp
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: lab8
+spec:
+  selector:
+    app: mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: web
+      port: 8025
+      targetPort: web
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prepare
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prepare
+  template:
+    metadata:
+      labels:
+        app: prepare
+    spec:
+      containers:
+        - name: prepare
+          image: batchprocessing-prepare:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: prepare
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prepare
+  namespace: lab8
+spec:
+  selector:
+    app: prepare
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: thumbnail
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: thumbnail
+  template:
+    metadata:
+      labels:
+        app: thumbnail
+    spec:
+      containers:
+        - name: thumbnail
+          image: batchprocessing-thumbnail:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: thumbnail
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frame
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frame
+  template:
+    metadata:
+      labels:
+        app: frame
+    spec:
+      containers:
+        - name: frame
+          image: batchprocessing-frame:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: frame
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gif
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gif
+  template:
+    metadata:
+      labels:
+        app: gif
+    spec:
+      containers:
+        - name: gif
+          image: batchprocessing-gif:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: gif
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: join
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: join
+  template:
+    metadata:
+      labels:
+        app: join
+    spec:
+      containers:
+        - name: join
+          image: batchprocessing-join:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: join
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notify
+  namespace: lab8
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notify
+  template:
+    metadata:
+      labels:
+        app: notify
+    spec:
+      containers:
+        - name: notify
+          image: batchprocessing-notify:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: pipeline-credentials
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: ROLE
+              value: notify
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
